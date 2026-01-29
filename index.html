@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบเบิกจ่ายเรียลไทม์ | PEA Asset Cloud</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    
+    <style>
+        /* --- PEA THEME --- */
+        :root { --p-main: #720e9e; --p-light: #f3e5f5; --p-dark: #4a0072; }
+        body { font-family: 'Kanit', sans-serif; background: #f8f9fa; color: #333; }
+        .hidden { display: none !important; }
+
+        /* Custom UI */
+        .btn-purple { background: var(--p-main); color: white; border-radius: 12px; }
+        .btn-purple:hover { background: var(--p-dark); color: white; }
+        .glass-card { background: white; border: none; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+        .pea-logo-text { color: var(--p-main); text-shadow: 2px 2px 0px rgba(0,0,0,0.1); }
+        
+        /* Login UI */
+        .auth-bg { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: white; }
+        .auth-card { width: 100%; max-width: 450px; padding: 40px; text-align: center; }
+        .form-control-auth { padding: 12px; background: #f8f9fa; border: 1px solid #eee; border-radius: 10px; margin-bottom: 10px; }
+        .form-control-auth:focus { background: white; border-color: var(--p-main); box-shadow: none; }
+        
+        /* Items Grid */
+        .item-card { cursor: pointer; transition: all 0.2s; border: 1px solid #eee; border-radius: 16px; background: white; position: relative; }
+        .item-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(114, 14, 158, 0.1); border-color: var(--p-main); }
+        .item-card.overdue { border: 2px solid #dc3545; background: #fff8f8; }
+        
+        /* Avatar */
+        .avatar-circle { width: 40px; height: 40px; background: var(--p-main); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="page-login" class="auth-bg">
+        <div class="auth-card">
+            <div class="mb-4 d-inline-block p-3 rounded-circle bg-light">
+                <i class="bi bi-lightning-charge-fill" style="font-size: 3rem; color: var(--p-main);"></i>
+            </div>
+            <h4 class="fw-bold text-purple mb-1">เข้าสู่ระบบ</h4>
+            <p class="text-muted small mb-4">ระบบเบิกจ่ายครุภัณฑ์ กฟต.1</p>
+            
+            <div class="text-start">
+                <label class="small fw-bold ms-1 text-muted">อีเมล</label>
+                <input type="email" id="login-email" class="form-control form-control-auth" placeholder="user@pea.co.th">
+                
+                <label class="small fw-bold ms-1 text-muted">รหัสผ่าน</label>
+                <input type="password" id="login-pass" class="form-control form-control-auth" placeholder="********">
+            </div>
+
+            <button class="btn btn-purple w-100 py-2 mt-3 fw-bold shadow-sm" onclick="doLogin()">เข้าใช้งาน</button>
+            
+            <div class="mt-4 pt-3 border-top">
+                <small class="text-muted">ยังไม่มีบัญชีผู้ใช้?</small><br>
+                <button class="btn btn-link text-decoration-none fw-bold text-purple p-0" onclick="goRegister()">สมัครสมาชิกใหม่</button>
+            </div>
+            <div id="login-msg" class="text-danger small mt-2"></div>
+        </div>
+    </div>
+
+    <div id="page-register" class="auth-bg hidden">
+        <div class="auth-card py-4" style="max-width: 600px;">
+            <div class="text-start mb-4">
+                <button class="btn btn-light btn-sm rounded-circle" onclick="goLogin()"><i class="bi bi-arrow-left"></i></button>
+                <span class="fw-bold ms-2 fs-5">ลงทะเบียนสมาชิกใหม่</span>
+            </div>
+
+            <div class="row g-2 text-start">
+                <div class="col-md-6">
+                    <label class="small fw-bold ms-1 text-muted">ชื่อ-นามสกุล</label>
+                    <input type="text" id="reg-name" class="form-control form-control-auth">
+                </div>
+                <div class="col-md-6">
+                    <label class="small fw-bold ms-1 text-muted">เบอร์โทรศัพท์มือถือ</label>
+                    <input type="tel" id="reg-phone" class="form-control form-control-auth">
+                </div>
+                
+                <div class="col-12 mt-3">
+                    <label class="small fw-bold ms-1 text-purple">สังกัด / การไฟฟ้า</label>
+                    <select id="reg-branch" class="form-select form-control-auth">
+                        <option value="" selected disabled>-- เลือกสังกัด --</option>
+                        <optgroup label="🏢 สำนักงานเขต กฟต.1 (เพชรบุรี)">
+                            <option value="กฟต.1">สำนักงานเขต กฟต.1</option>
+                        </optgroup>
+                        <optgroup label="📍 จ.เพชรบุรี">
+                            <option value="กฟจ.เพชรบุรี">กฟจ.เพชรบุรี (อ.เมือง)</option>
+                            <option value="กฟอ.ชะอำ">กฟอ.ชะอำ</option>
+                            <option value="กฟอ.ท่ายาง">กฟอ.ท่ายาง</option>
+                            <option value="กฟอ.บ้านลาด">กฟอ.บ้านลาด</option>
+                            <option value="กฟอ.เขาย้อย">กฟอ.เขาย้อย</option>
+                            <option value="กฟอ.บ้านแหลม">กฟอ.บ้านแหลม</option>
+                            <option value="กฟสาขา.หนองหญ้าปล้อง">กฟสาขา.หนองหญ้าปล้อง</option>
+                            <option value="กฟสาขา.แก่งกระจาน">กฟสาขา.แก่งกระจาน</option>
+                        </optgroup>
+                        <optgroup label="📍 จ.ราชบุรี">
+                            <option value="กฟจ.ราชบุรี">กฟจ.ราชบุรี (อ.เมือง)</option>
+                            <option value="กฟอ.บ้านโป่ง">กฟอ.บ้านโป่ง</option>
+                            <option value="กฟอ.โพธาราม">กฟอ.โพธาราม</option>
+                            <option value="กฟอ.ดำเนินสะดวก">กฟอ.ดำเนินสะดวก</option>
+                            <option value="กฟอ.ปากท่อ">กฟอ.ปากท่อ</option>
+                            <option value="กฟอ.จอมบึง">กฟอ.จอมบึง</option>
+                            <option value="กฟสาขา.สวนผึ้ง">กฟสาขา.สวนผึ้ง</option>
+                            <option value="กฟสาขา.วัดเพลง">กฟสาขา.วัดเพลง</option>
+                            <option value="กฟสาขา.บ้านคา">กฟสาขา.บ้านคา</option>
+                        </optgroup>
+                        <optgroup label="📍 จ.ประจวบคีรีขันธ์">
+                            <option value="กฟจ.ประจวบคีรีขันธ์">กฟจ.ประจวบคีรีขันธ์ (อ.เมือง)</option>
+                            <option value="กฟอ.หัวหิน">กฟอ.หัวหิน</option>
+                            <option value="กฟอ.ปราณบุรี">กฟอ.ปราณบุรี</option>
+                            <option value="กฟอ.กุยบุรี">กฟอ.กุยบุรี</option>
+                            <option value="กฟอ.ทับสะแก">กฟอ.ทับสะแก</option>
+                            <option value="กฟอ.บางสะพาน">กฟอ.บางสะพาน</option>
+                            <option value="กฟสาขา.บางสะพานน้อย">กฟสาขา.บางสะพานน้อย</option>
+                            <option value="กฟสาขา.สามร้อยยอด">กฟสาขา.สามร้อยยอด</option>
+                        </optgroup>
+                        <optgroup label="📍 จ.สมุทรสงคราม">
+                            <option value="กฟจ.สมุทรสงคราม">กฟจ.สมุทรสงคราม (อ.เมือง)</option>
+                            <option value="กฟสาขา.อัมพวา">กฟสาขา.อัมพวา</option>
+                            <option value="กฟสาขา.บางคนที">กฟสาขา.บางคนที</option>
+                        </optgroup>
+                        <optgroup label="📍 จ.ชุมพร">
+                            <option value="กฟจ.ชุมพร">กฟจ.ชุมพร (อ.เมือง)</option>
+                            <option value="กฟอ.หลังสวน">กฟอ.หลังสวน</option>
+                            <option value="กฟอ.ท่าแซะ">กฟอ.ท่าแซะ</option>
+                            <option value="กฟอ.สวี">กฟอ.สวี</option>
+                            <option value="กฟสาขา.ปะทิว">กฟสาขา.ปะทิว</option>
+                            <option value="กฟสาขา.ละแม">กฟสาขา.ละแม</option>
+                            <option value="กฟสาขา.พะโต๊ะ">กฟสาขา.พะโต๊ะ</option>
+                            <option value="กฟสาขา.ทุ่งตะโก">กฟสาขา.ทุ่งตะโก</option>
+                        </optgroup>
+                        <optgroup label="📍 จ.ระนอง">
+                            <option value="กฟจ.ระนอง">กฟจ.ระนอง (อ.เมือง)</option>
+                            <option value="กฟอ.กระบุรี">กฟอ.กระบุรี</option>
+                            <option value="กฟสาขา.กะเปอร์">กฟสาขา.กะเปอร์</option>
+                            <option value="กฟสาขา.ละอุ่น">กฟสาขา.ละอุ่น</option>
+                            <option value="กฟสาขา.สุขสำราญ">กฟสาขา.สุขสำราญ</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label class="small fw-bold ms-1 text-purple">แผนก / กอง</label>
+                    <select id="reg-dept" class="form-select form-control-auth">
+                        <option value="" selected disabled>-- เลือกแผนก --</option>
+                        <option value="ผจก.">ผู้จัดการ (ผจก.)</option>
+                        <option value="กอก.">กองอำนวยการ (กอก.)</option>
+                        <option value="กบง.">กองบัญชีและการเงิน (กบง.)</option>
+                        <option value="กบค.">กองบริหารงานบุคคล (กบค.)</option>
+                        <option value="กวผ.">กองวิศวกรรมและวางแผน (กวผ.)</option>
+                        <option value="กปบ.">กองปฏิบัติการและบำรุงรักษา (กปบ.)</option>
+                        <option value="กบล.">กองบริการลูกค้า (กบล.)</option>
+                        <option value="กคส.">กองก่อสร้าง (กคส.)</option>
+                        <option value="กพห.">กองพัสดุ (กพห.)</option>
+                        <option value="มิเตอร์">แผนกมิเตอร์</option>
+                        <option value="คลังพัสดุ">คลังพัสดุ</option>
+                        <option value="ไอที/สื่อสาร">ไอที / สื่อสาร</option>
+                    </select>
+                </div>
+
+                <div class="col-12 mt-3">
+                    <label class="small fw-bold ms-1 text-muted">อีเมล (สำหรับเข้าระบบ)</label>
+                    <input type="email" id="reg-email" class="form-control form-control-auth">
+                </div>
+                <div class="col-12">
+                    <label class="small fw-bold ms-1 text-muted">รหัสผ่าน</label>
+                    <input type="password" id="reg-pass" class="form-control form-control-auth">
+                </div>
+            </div>
+
+            <button class="btn btn-purple w-100 py-2 mt-4 fw-bold shadow-sm" onclick="doRegister()">ยืนยันการลงทะเบียน</button>
+        </div>
+    </div>
+
+    <div id="page-main" class="hidden">
+        <nav class="navbar sticky-top shadow-sm mb-4" style="background: var(--p-dark);">
+            <div class="container">
+                <span class="navbar-brand text-white fw-bold">PEA ASSET</span>
+                <div class="text-white text-end" style="line-height: 1.2;">
+                    <div id="nav-user" class="fw-bold small">User</div>
+                    <div id="nav-info" class="small text-white-50" style="font-size: 0.7rem;">Branch</div>
+                </div>
+                <button class="btn btn-sm btn-outline-light ms-2 rounded-pill" onclick="logout()">ออก</button>
+            </div>
+        </nav>
+
+        <div class="container pb-5">
+            <div id="db-status" class="alert alert-light border small py-1 mb-3 text-center text-muted">
+                <span class="spinner-border spinner-border-sm me-2"></span>Connecting...
+            </div>
+
+            <div class="d-flex gap-2 mb-4">
+                <div class="input-group shadow-sm">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+                    <input type="text" id="search-box" class="form-control border-start-0" placeholder="ค้นหา..." onkeyup="renderGrid()">
+                    <button class="btn btn-outline-secondary border-start-0" onclick="openScanner()"><i class="bi bi-qr-code-scan"></i></button>
+                </div>
+                <button id="btn-add-item" class="btn btn-purple px-3 shadow-sm hidden" onclick="openAddModal()">
+                    <i class="bi bi-plus-lg"></i>
+                </button>
+            </div>
+
+            <div id="items-grid" class="row g-3 mb-4"></div>
+
+            <div id="asset-detail" class="glass-card p-4 hidden border border-2 border-light position-fixed bottom-0 start-0 w-100 m-0 rounded-bottom-0 rounded-top-4" style="z-index: 1050; max-height: 85vh; overflow-y: auto;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <span class="badge bg-secondary mb-1" id="det-id">ID</span>
+                        <h5 class="fw-bold mb-0 text-purple" id="det-name">Item Name</h5>
+                    </div>
+                    <button class="btn-close" onclick="closeAssetDetail()"></button>
+                </div>
+                <div id="status-area"></div>
+                <div id="admin-tools" class="mt-4 pt-3 border-top hidden text-center">
+                    <button class="btn btn-sm text-danger" onclick="deleteItem()">[Admin] ลบรายการนี้</button>
+                </div>
+            </div>
+            
+            <h6 class="fw-bold text-muted mt-5 ps-2 border-start border-4 border-purple">ประวัติการใช้งานล่าสุด</h6>
+            <div id="history-list" class="list-group shadow-sm mt-3"></div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="scannerModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body p-0"><div id="reader"></div></div>
+                <button class="btn btn-light w-100 rounded-0 rounded-bottom" data-bs-dismiss="modal">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="addModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">เพิ่มครุภัณฑ์ใหม่</h5></div>
+                <div class="modal-body">
+                    <input id="new-id" class="form-control mb-2" placeholder="รหัสทรัพย์สิน/Serial No.">
+                    <input id="new-name" class="form-control mb-2" placeholder="ชื่อรายการ">
+                    <select id="new-icon" class="form-select">
+                        <option value="bi-broadcast">วิทยุสื่อสาร</option>
+                        <option value="bi-laptop">คอมพิวเตอร์/Notebook</option>
+                        <option value="bi-tools">เครื่องมือช่าง</option>
+                        <option value="bi-car-front">ยานพาหนะ</option>
+                        <option value="bi-printer">เครื่องพิมพ์</option>
+                    </select>
+                </div>
+                <div class="modal-footer"><button class="btn btn-purple w-100" onclick="confirmAddItem()">บันทึก</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="borrowModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">ระบุวันส่งคืน</h5></div>
+                <div class="modal-body">
+                    <input type="date" id="due-date-input" class="form-control text-center fw-bold text-purple" style="font-size: 1.5rem;">
+                </div>
+                <div class="modal-footer"><button class="btn btn-purple w-100" onclick="confirmBorrow()">ยืนยันการเบิก</button></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, update, onValue, push, remove, get, child } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // 🔴🔴🔴 CONFIG ของคุณ 🔴🔴🔴
+        const firebaseConfig = {
+            apiKey: "AIzaSyDHBp7xoh9TgIxIkbfv3ZGe-z8isnSJo1Q",
+            authDomain: "pea-asset-realtime.firebaseapp.com",
+            databaseURL: "https://pea-asset-realtime-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "pea-asset-realtime",
+            storageBucket: "pea-asset-realtime.firebasestorage.app",
+            messagingSenderId: "1097630363105",
+            appId: "1:1097630363105:web:08d18ed117a8c9de5bf6a0"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Export to Global
+        window.db = db;
+        window.dbRef = ref;
+        window.dbSet = set;
+        window.dbUpdate = update;
+        window.dbPush = push;
+        window.dbRemove = remove;
+        window.dbGet = get;
+        window.dbChild = child;
+
+        // --- REALTIME LISTENER ---
+        const statusDiv = document.getElementById('db-status');
+        
+        onValue(ref(db, 'items'), (snapshot) => {
+            statusDiv.innerHTML = '<i class="bi bi-wifi"></i> Online';
+            statusDiv.className = "alert alert-success small py-1 mb-3 text-center border-0";
+            
+            const data = snapshot.val();
+            window.allItems = data ? Object.values(data) : [];
+            window.renderGrid();
+            
+            if(window.currentOpenId) {
+                const item = window.allItems.find(i => i.id === window.currentOpenId);
+                if(item) window.renderDetailContent(item);
+                else window.closeAssetDetail();
+            }
+        });
+
+        onValue(ref(db, 'logs'), (snapshot) => {
+            const data = snapshot.val();
+            const logs = data ? Object.values(data).reverse().slice(0, 15) : [];
+            document.getElementById('history-list').innerHTML = logs.map(l => `
+                <div class="list-group-item border-0 border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="fw-bold text-dark">${l.item}</span>
+                            <span class="badge ${l.action==='ยืม'?'bg-warning text-dark':'bg-success'} rounded-pill ms-1">${l.action}</span>
+                        </div>
+                        <small class="text-muted" style="font-size:0.7rem">${l.time}</small>
+                    </div>
+                    <div class="d-flex justify-content-between mt-1">
+                        <small class="text-muted"><i class="bi bi-person"></i> ${l.user}</small>
+                        <small class="text-muted">${l.dept || '-'}</small>
+                    </div>
+                </div>
+            `).join('');
+        });
+    </script>
+
+    <script>
+        // ✅ URL ล่าสุดที่คุณให้มา
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLv0ocNxs5d-h_yNqxuaXDZiKLlXGez6R9vc0rSJJo3pVBRuI5w56pKz-JEuuJI5yd2A/exec";
+
+        window.allItems = [];
+        window.currentOpenId = null;
+        let currentUser = JSON.parse(localStorage.getItem('pea_user_session'));
+        
+        const ADMIN_EMAILS = ["admin@pea.co.th", "tewit2547t@gmail.com"];
+
+        window.onload = function() {
+            document.getElementById('scannerModal').addEventListener('hidden.bs.modal', () => {
+                if(html5QrcodeScanner) html5QrcodeScanner.clear();
+            });
+
+            if(currentUser) {
+                showMain();
+            } else {
+                goLogin();
+            }
+        };
+
+        // --- HELPER FUNCTION: แปลงวันที่ YYYY-MM-DD เป็น DD/MM/YYYY ---
+        function formatDateToThai(dateString) {
+            if (!dateString) return "-";
+            const p = dateString.split('-');
+            if(p.length === 3) {
+                // p[0]=YYYY, p[1]=MM, p[2]=DD -> เปลี่ยนเป็น DD/MM/YYYY
+                return `${p[2]}/${p[1]}/${p[0]}`;
+            }
+            return dateString;
+        }
+
+        // --- NAVIGATION ---
+        window.goLogin = function() {
+            hideAll();
+            document.getElementById('page-login').classList.remove('hidden');
+        }
+        window.goRegister = function() {
+            hideAll();
+            document.getElementById('page-register').classList.remove('hidden');
+        }
+        function hideAll() {
+            document.querySelectorAll('#page-login, #page-register, #page-main, #page-profile').forEach(el => el.classList.add('hidden'));
+        }
+
+        // --- AUTH SYSTEM ---
+        window.doRegister = function() {
+            const name = document.getElementById('reg-name').value.trim();
+            const phone = document.getElementById('reg-phone').value.trim();
+            const branch = document.getElementById('reg-branch').value;
+            const dept = document.getElementById('reg-dept').value;
+            const email = document.getElementById('reg-email').value.trim().toLowerCase();
+            const pass = document.getElementById('reg-pass').value;
+
+            if(!name || !phone || !branch || !dept || !email || !pass) return alert("กรุณากรอกข้อมูลให้ครบทุกช่อง");
+
+            const dbRef = window.dbRef(window.db);
+            window.dbGet(window.dbChild(dbRef, 'users')).then((snapshot) => {
+                const users = snapshot.val() || {};
+                const exists = Object.values(users).some(u => u.email === email);
+                
+                if(exists) {
+                    alert("อีเมลนี้ถูกใช้งานแล้ว");
+                } else {
+                    const newUser = { name, phone, branch, dept, email, pass };
+                    window.dbPush(window.dbRef(window.db, 'users'), newUser).then(() => {
+                        alert("ลงทะเบียนสำเร็จ!");
+                        currentUser = newUser;
+                        localStorage.setItem('pea_user_session', JSON.stringify(currentUser));
+                        showMain();
+                    });
+                }
+            });
+        }
+
+        window.doLogin = function() {
+            const email = document.getElementById('login-email').value.trim().toLowerCase();
+            const pass = document.getElementById('login-pass').value;
+            if(!email || !pass) return;
+
+            const dbRef = window.dbRef(window.db);
+            window.dbGet(window.dbChild(dbRef, 'users')).then((snapshot) => {
+                const users = snapshot.val();
+                let foundUser = null;
+                
+                if(users) {
+                    foundUser = Object.values(users).find(u => u.email === email && u.pass === pass);
+                }
+                if(!foundUser && ADMIN_EMAILS.includes(email) && pass === "admin1234") {
+                    foundUser = { name: "Admin System", email: email, branch: "กฟต.1", dept: "Admin", phone: "-" };
+                }
+
+                if(foundUser) {
+                    currentUser = foundUser;
+                    localStorage.setItem('pea_user_session', JSON.stringify(currentUser));
+                    showMain();
+                } else {
+                    document.getElementById('login-msg').innerText = "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+                }
+            }).catch((error) => {
+                alert("Connection Error: " + error.message);
+            });
+        }
+
+        window.logout = function() {
+            localStorage.removeItem('pea_user_session');
+            location.reload();
+        }
+
+        window.showMain = function() {
+            hideAll();
+            document.getElementById('page-main').classList.remove('hidden');
+            document.getElementById('nav-user').innerText = currentUser.name;
+            document.getElementById('nav-info').innerText = `${currentUser.branch} | ${currentUser.dept}`;
+            
+            const isAdmin = ADMIN_EMAILS.includes(currentUser.email);
+            if(isAdmin) document.getElementById('btn-add-item').classList.remove('hidden');
+        }
+
+        // --- GOOGLE SHEET SENDER ---
+        function sendToGoogleSheets(data) {
+            if(!GOOGLE_SCRIPT_URL) return;
+            if(data.phone) data.phone = "'" + data.phone; 
+            fetch(GOOGLE_SCRIPT_URL, {
+                method: "POST", mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            }).then(() => console.log("Sent to Sheet")).catch(console.error);
+        }
+
+        // --- CORE FUNCTIONS ---
+        window.renderGrid = function() {
+            const txt = document.getElementById('search-box').value.toLowerCase();
+            const grid = document.getElementById('items-grid');
+            grid.innerHTML = "";
+            const filtered = window.allItems.filter(i => i.name.toLowerCase().includes(txt) || i.id.toLowerCase().includes(txt));
+            
+            if(filtered.length === 0) {
+                grid.innerHTML = `<div class="col-12 text-center text-muted py-5">ไม่พบข้อมูล</div>`; return;
+            }
+
+            filtered.forEach(item => {
+                let isLate = false; let lateDays = 0;
+                if(item.status === 'borrowed' && item.due_date) {
+                    const due = new Date(item.due_date);
+                    const today = new Date();
+                    due.setHours(0,0,0,0); today.setHours(0,0,0,0);
+                    if(today > due) { isLate = true; lateDays = Math.ceil((today - due) / (1000*60*60*24)); }
+                }
+
+                grid.innerHTML += `
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="item-card p-3 d-flex align-items-center ${isLate ? 'overdue' : ''}" onclick="openDetail('${item.id}')">
+                        <div class="rounded-3 bg-light d-flex align-items-center justify-content-center me-3" style="width:50px; height:50px;">
+                            <i class="bi ${item.icon || 'bi-box-seam'} fs-3 text-purple"></i>
+                        </div>
+                        <div style="flex:1; overflow:hidden;">
+                            <h6 class="fw-bold mb-0 text-truncate">${item.name}</h6>
+                            <small class="text-muted d-block">${item.id}</small>
+                            ${isLate ? `<span class="badge bg-danger">เกิน ${lateDays} วัน</span>` : ''}
+                        </div>
+                        ${item.status === 'available' ? '<span class="badge bg-success">ว่าง</span>' : '<span class="badge bg-warning text-dark">ถูกยืม</span>'}
+                    </div>
+                </div>`;
+            });
+        };
+
+        window.openDetail = function(id) {
+            window.currentOpenId = id;
+            const item = window.allItems.find(i => i.id === id);
+            if(!item) return;
+            document.getElementById('asset-detail').classList.remove('hidden');
+            window.renderDetailContent(item);
+        };
+
+        window.renderDetailContent = function(item) {
+            document.getElementById('det-name').innerText = item.name;
+            document.getElementById('det-id').innerText = item.id;
+            
+            const isAdmin = ADMIN_EMAILS.includes(currentUser.email);
+            document.getElementById('admin-tools').classList.toggle('hidden', !isAdmin);
+
+            const area = document.getElementById('status-area');
+            if(item.status === 'available') {
+                area.innerHTML = `
+                    <div class="alert alert-success border-0 bg-success-subtle text-success"><i class="bi bi-check-circle-fill me-2"></i> สถานะ: พร้อมเบิก</div>
+                    <button class="btn btn-purple w-100 py-2" onclick="openBorrowModal()">ทำรายการเบิก</button>
+                `;
+            } else {
+                const b = item.borrower || {};
+                // ✅ แก้จุดที่แสดงผลในเว็บ (ใช้ฟังก์ชัน formatDateToThai)
+                const showDate = formatDateToThai(item.due_date);
+
+                area.innerHTML = `
+                    <div class="p-3 bg-warning-subtle rounded-3 mb-3 border border-warning">
+                        <strong>ผู้ยืม:</strong> ${b.name}<br>
+                        <small>${b.branch} (${b.dept})</small><br>
+                        <small>📱 ${b.phone}</small><br>
+                        <strong>คืนภายใน:</strong> ${showDate}
+                    </div>
+                    ${(isAdmin || b.email === currentUser.email) ? 
+                        `<button class="btn btn-outline-danger w-100" onclick="doReturn()">แจ้งรับคืนของ</button>` : 
+                        `<button class="btn btn-secondary w-100" disabled>ไม่สามารถเบิกซ้อนได้</button>`
+                    }
+                `;
+            }
+        };
+
+        window.closeAssetDetail = function() {
+            document.getElementById('asset-detail').classList.add('hidden');
+            window.currentOpenId = null;
+        };
+
+        // --- DATABASE ACTIONS ---
+        function openAddModal() { new bootstrap.Modal(document.getElementById('addModal')).show(); }
+        
+        window.confirmAddItem = function() {
+            const id = document.getElementById('new-id').value;
+            const name = document.getElementById('new-name').value;
+            const icon = document.getElementById('new-icon').value;
+            if(!id || !name) return alert('กรอกข้อมูลให้ครบ');
+            
+            window.dbSet(window.dbRef(window.db, 'items/' + id), { id, name, icon, status: 'available' });
+            bootstrap.Modal.getInstance(document.getElementById('addModal')).hide();
+        }
+
+        window.deleteItem = function() {
+            if(!confirm('ยืนยันลบรายการนี้?')) return;
+            window.dbRemove(window.dbRef(window.db, 'items/' + window.currentOpenId));
+            window.closeAssetDetail();
+        }
+
+        window.openBorrowModal = function() { 
+            document.getElementById('due-date-input').min = new Date().toISOString().split('T')[0];
+            new bootstrap.Modal(document.getElementById('borrowModal')).show(); 
+        }
+        
+        window.confirmBorrow = function() {
+            const date = document.getElementById('due-date-input').value; // ค่าดิบ: YYYY-MM-DD
+            if(!date) return alert('ระบุวันที่');
+            
+            const item = window.allItems.find(i => i.id === window.currentOpenId);
+            
+            // ✅ 1. แปลงวันที่เป็นไทย DD/MM/YYYY สำหรับส่งเข้า Google Sheet
+            const dateForSheet = formatDateToThai(date);
+
+            // 2. Update Firebase (เก็บ YYYY-MM-DD เหมือนเดิม เพื่อคำนวณวันเกินกำหนดได้ง่าย)
+            window.dbUpdate(window.dbRef(window.db, 'items/' + item.id), {
+                status: 'borrowed', due_date: date,
+                borrower: {
+                    name: currentUser.name,
+                    email: currentUser.email,
+                    branch: currentUser.branch,
+                    dept: currentUser.dept,
+                    phone: currentUser.phone
+                }
+            });
+            
+            window.dbPush(window.dbRef(window.db, 'logs'), {
+                item: item.name, action: 'ยืม', 
+                user: currentUser.name, dept: currentUser.dept,
+                time: new Date().toLocaleString('th-TH')
+            });
+
+            // 3. Send to Google Sheet (ส่งค่าที่แปลงเป็นไทยแล้ว)
+            sendToGoogleSheets({
+                action: 'ยืม',
+                itemName: item.name,
+                itemId: item.id,
+                userName: currentUser.name,
+                branch: currentUser.branch + " (" + currentUser.dept + ")",
+                email: currentUser.email,
+                phone: currentUser.phone,
+                dueDate: dateForSheet, // ส่ง 30/01/2026
+                note: '-'
+            });
+            
+            bootstrap.Modal.getInstance(document.getElementById('borrowModal')).hide();
+        }
+
+        window.doReturn = function() {
+            if(!confirm('ยืนยันรับคืนอุปกรณ์?')) return;
+            const item = window.allItems.find(i => i.id === window.currentOpenId);
+            
+            // 1. Update Firebase
+            window.dbUpdate(window.dbRef(window.db, 'items/' + item.id), {
+                status: 'available', due_date: null, borrower: null
+            });
+            
+            window.dbPush(window.dbRef(window.db, 'logs'), {
+                item: item.name, action: 'คืน', 
+                user: currentUser.name, dept: currentUser.dept,
+                time: new Date().toLocaleString('th-TH')
+            });
+
+            // 2. Send to Google Sheet
+            sendToGoogleSheets({
+                action: 'คืน',
+                itemName: item.name,
+                itemId: item.id,
+                userName: currentUser.name,
+                branch: currentUser.branch + " (" + currentUser.dept + ")",
+                email: currentUser.email,
+                phone: currentUser.phone,
+                dueDate: '-',
+                note: 'คืนสำเร็จ'
+            });
+        }
+
+        // --- SCANNER ---
+        let html5QrcodeScanner = null;
+        window.openScanner = function() {
+            const modal = new bootstrap.Modal(document.getElementById('scannerModal'));
+            modal.show();
+            setTimeout(() => {
+                if(html5QrcodeScanner) html5QrcodeScanner.clear();
+                const config = { fps: 10, qrbox: 250, videoConstraints: { facingMode: { exact: "environment" } } };
+                try {
+                    html5QrcodeScanner = new Html5QrcodeScanner("reader", config, false);
+                    html5QrcodeScanner.render(window.onScanSuccess, ()=>{});
+                } catch(e) {
+                    html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }, false);
+                    html5QrcodeScanner.render(window.onScanSuccess, ()=>{});
+                }
+            }, 500);
+        }
+        window.onScanSuccess = function(txt) {
+            if(html5QrcodeScanner) html5QrcodeScanner.clear();
+            bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide();
+            document.getElementById('search-box').value = txt;
+            window.renderGrid();
+            const item = window.allItems.find(i => i.id === txt);
+            if(item) openDetail(item.id);
+            else alert('ไม่พบรหัส: ' + txt);
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
